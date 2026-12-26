@@ -100,7 +100,7 @@ The test value is split into argv without shell evaluation. Use env NAME=value c
 
 ## DeepSeek fallback
 
-DeepSeek is opt-in per run with --allow-deepseek. The router only chooses it when native subscriptions cannot reserve both a writer and an independent reviewer. Configure Magpie first:
+The unified multi-agent command allows DeepSeek as a fallback by default. Pass --no-deepseek to keep a run on native subscriptions. The router only chooses DeepSeek when native subscriptions cannot reserve both a writer and an independent reviewer. Configure Magpie first:
 
 ~~~bash
 magpie provider add deepseek -

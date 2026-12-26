@@ -13,3 +13,4 @@ build/
 .multi-agent/
 .broco/
 local/
+.env.madc

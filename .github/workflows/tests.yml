@@ -12,5 +12,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m py_compile src/multi_agent_dev/*.py
-      - run: PYTHONPATH=src python -B -m unittest discover -s tests -v
+      - name: Install package
+        run: python -m pip install --disable-pip-version-check --no-deps -e .
+      - name: Compile Python modules
+        run: python -m py_compile src/multi_agent_dev/*.py
+      - name: Run unit tests
+        run: python -B -m unittest discover -s tests -v
+      - name: Smoke test installed CLI
+        run: multi-agent --help
+      - name: Smoke test offline routing preview
+        run: ./bin/madc demo examples/sqlbot-task.md --gpt 80 --gemini 65

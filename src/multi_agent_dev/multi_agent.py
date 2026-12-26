@@ -16,7 +16,24 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 STATE = Path(
     os.environ.get("MADC_STATE", Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "multi-agent-dev")
 ).resolve()
-MB = Path(os.environ.get("MADC_MB", PROJECT_ROOT / "bin" / "madc")).resolve()
+MADC = Path(os.environ.get("MADC_MB", PROJECT_ROOT / "bin" / "madc")).resolve()
+
+
+def manager_command(*args: str) -> list[str]:
+    if MADC.is_file():
+        return [str(MADC), *args]
+    return [sys.executable, "-m", "multi_agent_dev.dispatch", *args]
+
+
+def manager_env() -> dict[str, str]:
+    env = os.environ.copy()
+    env.setdefault("MADC_STATE", str(STATE))
+    env.setdefault("MB_STATE", str(STATE))
+    env.setdefault("BROCO_HOME", str(STATE / "broco"))
+    env.setdefault("PI_CODING_AGENT_DIR", str(STATE / "pi"))
+    env.setdefault("PI_OFFLINE", "1")
+    env["PATH"] = str(STATE / "tools" / "node_modules" / ".bin") + os.pathsep + env.get("PATH", "")
+    return env
 
 
 def fail(message: str) -> int:
@@ -175,7 +192,14 @@ def write_task(root: Path, requirement: str, plan_provider: str, plan: str, test
 
 
 def stream(command: list[str], cwd: Path) -> int:
-    process = subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    process = subprocess.Popen(
+        command,
+        cwd=cwd,
+        env=manager_env(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
     assert process.stdout is not None
     for line in process.stdout:
         print(line, end="")
@@ -222,13 +246,13 @@ def main() -> int:
             print(f"任务文件：{task}")
             return 0
 
-        plan_command = [str(MB), "plan", str(task)]
+        plan_command = manager_command("plan", str(task))
         plan_command += ["--level", level]
         print("\n调度预览：")
         if stream(plan_command, root) != 0:
             return 2
 
-        run_command = [str(MB), "run", str(task)]
+        run_command = manager_command("run", str(task))
         run_command += ["--level", level]
         if not args.no_deepseek:
             run_command.append("--allow-deepseek")
@@ -237,6 +261,7 @@ def main() -> int:
         process = subprocess.Popen(
             run_command,
             cwd=root,
+            env=manager_env(),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -252,7 +277,7 @@ def main() -> int:
             return fail("派工未完成，请根据上面的工单状态处理")
 
         patch = STATE / "local" / "runs" / ticket / "approved.patch"
-        verify_command = [str(MB), "verify", ticket]
+        verify_command = manager_command("verify", ticket)
         if stream(verify_command, root) != 0 or not patch.is_file():
             return fail("工单没有生成可应用的 approved.patch")
 

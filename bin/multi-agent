@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
+exec python3 "$PROJECT_ROOT/src/multi_agent_dev/multi_agent.py" "$@"

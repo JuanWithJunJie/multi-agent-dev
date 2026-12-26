@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
+STATE="${MADC_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/multi-agent-dev}"
+export MADC_STATE="$STATE"
+export MB_STATE="${MB_STATE:-$STATE}"
+export BROCO_HOME="${BROCO_HOME:-$STATE/broco}"
+export PI_CODING_AGENT_DIR="${PI_CODING_AGENT_DIR:-$STATE/pi}"
+export PI_OFFLINE="${PI_OFFLINE:-1}"
+export PATH="$STATE/tools/node_modules/.bin:$PATH"
+
+if [[ "${1:-}" == setup ]]; then
+  mkdir -p "$STATE/tools" "$PI_CODING_AGENT_DIR"
+  export npm_config_cache="$STATE/npm-cache"
+  npm install --prefix "$STATE/tools" --no-audit --no-fund --ignore-scripts --save-exact @yanauto/broco@1.4.1 @earendil-works/pi-coding-agent@1.12.0
+  broco --version
+  exit 0
+fi
+
+if [[ "${1:-}" == broco ]]; then
+  shift
+  exec broco "$@"
+fi
+
+exec python3 "$PROJECT_ROOT/src/multi_agent_dev/dispatch.py" "$@"

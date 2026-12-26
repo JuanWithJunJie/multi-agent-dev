@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "multi-agent-dev"
+version = "0.1.0"
+description = "Quota-aware multi-model coding with isolated worktrees and cross-vendor review"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {file = "LICENSE"}
+authors = [{name = "multi-agent-dev contributors"}]
+
+[project.scripts]
+multi-agent = "multi_agent_dev.multi_agent:main"
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+multi_agent_dev = ["policy.json"]

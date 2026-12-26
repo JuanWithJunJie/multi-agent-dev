@@ -1,0 +1,9 @@
+{
+  "simple": {"write": 7, "review": 5, "codex": ["gpt-6-luna", "medium"], "agy": ["gemini-helium-medium"], "review_codex": ["gpt-6.2-sol", "medium"], "review_agy": ["gemini-4-neon-medium"]},
+  "normal": {"write": 15, "review": 8, "codex": ["gpt-6.2-sol", "medium"], "agy": ["gemini-4-neon-medium"], "review_codex": ["gpt-6.2-sol", "high"], "review_agy": ["gemini-4-neon-high"]},
+  "hard": {"write": 30, "review": 15, "codex": ["gpt-6.3-astra", "high"], "agy": ["gemini-4-neon-high"], "review_codex": ["gpt-6.3-astra", "high"], "review_agy": ["gemini-4-neon-high"]},
+  "deepseek": "deepseek/deepseek-flash",
+  "gateway": "http://127.0.0.1:3425/v1",
+  "max_age_seconds": 120,
+  "timeout_seconds": 1800
+}

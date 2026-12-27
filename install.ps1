@@ -5,7 +5,8 @@ param(
     [switch]$IncludeSecrets,
     [switch]$SkipRuntimeSetup,
     [switch]$CheckOnly,
-    [switch]$SkipSkill
+    [switch]$SkipSkill,
+    [switch]$SkipPathUpdate
 )
 
 $ErrorActionPreference = "Stop"
@@ -103,6 +104,27 @@ if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
     throw "虚拟环境创建失败，未找到 $venvPython。"
 }
 Invoke-Checked $venvPython @("-m", "pip", "install", "--disable-pip-version-check", "--no-deps", "-e", $RepoRoot)
+
+if (-not $SkipPathUpdate) {
+    $venvScripts = Join-Path $venvDir "Scripts"
+    $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+    $pathParts = @()
+    if (-not [string]::IsNullOrWhiteSpace($userPath)) {
+        $pathParts = @($userPath -split ";" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    }
+    $pathAlreadyPresent = $false
+    foreach ($part in $pathParts) {
+        if ([StringComparer]::OrdinalIgnoreCase.Equals($part, $venvScripts)) {
+            $pathAlreadyPresent = $true
+            break
+        }
+    }
+    if (-not $pathAlreadyPresent) {
+        [Environment]::SetEnvironmentVariable("Path", (($pathParts + $venvScripts) -join ";"), "User")
+        Write-Host "已将虚拟环境加入用户 PATH。重新打开 PowerShell 或 Codex 后生效。"
+    }
+    $env:PATH = $venvScripts + ";" + $env:PATH
+}
 
 if (-not $SkipRuntimeSetup) {
     $madc = Join-Path $RepoRoot "bin\madc.ps1"

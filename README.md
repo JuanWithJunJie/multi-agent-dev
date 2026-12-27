@@ -57,9 +57,11 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\install.ps1
 ~~~
 
-The installer checks Git, Python 3.11+, and Node.js/npm, creates or reuses `.venv`, installs the package, installs Broco and Pi into the private state directory, and copies the Skill to `%USERPROFILE%\.codex\skills\multi-agent-dev`.
+The installer checks Git, Python 3.11+, and Node.js/npm, creates or reuses `.venv`, installs the package, adds `.venv\Scripts` to the user PATH, installs Broco and Pi into the private state directory, and copies the Skill to `%USERPROFILE%\.codex\skills\multi-agent-dev`.
 
 The installer only warns when Codex or agy are missing. Install and log in to those CLIs before running a real task.
+
+Restart PowerShell and Codex after installation so both the updated PATH and the new Skill are loaded.
 
 Use the PowerShell launchers from the repository root.
 

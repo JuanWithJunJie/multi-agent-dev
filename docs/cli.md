@@ -16,7 +16,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\install.ps1
 ~~~
 
-The installer performs dependency checks, creates `.venv`, installs the package, installs the Broco and Pi runtime tools under the private state directory, and copies the Skill into the Windows Codex skills directory.
+The installer performs dependency checks, creates `.venv`, adds `.venv\Scripts` to the user PATH, installs the package, installs the Broco and Pi runtime tools under the private state directory, and copies the Skill into the Windows Codex skills directory.
 
 Use `-CheckOnly` to validate the machine without installing runtime tools.
 
@@ -32,6 +32,8 @@ Use `-MigrateFrom` with a previously exported repository or state directory. The
 ~~~
 
 The native launchers are `bin\multi-agent.ps1` and `bin\madc.ps1`. They choose the repository virtual environment automatically and fall back to the Python launcher on `PATH`.
+
+Restart PowerShell and Codex after installation so the updated PATH and Skill discovery are applied.
 
 ## `multi-agent`
 

@@ -12,6 +12,8 @@ Use the repository's multi-agent CLI as the single entry point. Keep the user's 
 multi-agent "<user requirement>"
 ~~~
 
+On Windows, the installer adds the virtual-environment Scripts directory to the user PATH. Restart Codex after installation. If the command is not found, run the request from a PowerShell session where the checkout's `.venv\Scripts` directory is on PATH.
+
 The command performs read-only Codex planning, test-command discovery, quota-aware routing, isolated worktree implementation, tests, a different-vendor blind review, patch verification, and an apply prompt.
 
 Use these options when needed:

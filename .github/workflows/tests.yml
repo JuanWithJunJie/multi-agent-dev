@@ -35,7 +35,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check --no-deps -e .
       - name: Compile Python modules
         shell: pwsh
-        run: python -m py_compile src/multi_agent_dev/*.py
+        run: Get-ChildItem src/multi_agent_dev -Filter *.py | ForEach-Object { python -m py_compile $_.FullName }
       - name: Run unit tests
         shell: pwsh
         run: python -B -m unittest discover -s tests -v

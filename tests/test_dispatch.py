@@ -95,14 +95,15 @@ class Contracts(unittest.TestCase):
     def test_malformed_or_unapproved(self):
         writer = d.spec("codex", "simple", "writer")
         reviewer = d.spec("agy", "simple", "reviewer")
-        state = dict(writer=writer, tree="/", ticket="example")
+        tree = str(Path.cwd())
+        state = dict(writer=writer, tree=tree, ticket="example")
         res = dict(
             **reviewer,
             status="done",
             turn=1,
             reviewMode="blind",
             name="example-review-x",
-            cwd="/",
+            cwd=tree,
             reply=json.dumps(dict(verdict="APPROVE", findings=[], checks=["checked additions"])),
         )
         d.check_review(res, reviewer, state)

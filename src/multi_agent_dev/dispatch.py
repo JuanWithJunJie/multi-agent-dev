@@ -2,7 +2,6 @@
 
 import argparse
 import datetime as dt
-import fcntl
 import getpass
 import hashlib
 import json
@@ -20,9 +19,16 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
 ROOT = Path(__file__).resolve().parent
-CFG = json.loads((ROOT / "policy.json").read_text())
-STATE = Path(os.environ.get("MB_STATE", ROOT / "local")).resolve()
+STATE = Path(os.environ.get("MB_STATE", os.environ.get("MADC_STATE", ROOT / "local"))).resolve()
+DEFAULT_POLICY = STATE / "policy.json"
+POLICY = Path(os.environ.get("MADC_POLICY", DEFAULT_POLICY if DEFAULT_POLICY.is_file() else ROOT / "policy.json")).resolve()
+CFG = json.loads(POLICY.read_text(encoding="utf-8-sig"))
 PI = Path(os.environ.get("PI_CODING_AGENT_DIR", STATE / "pi"))
 NATIVE = ("codex", "agy")
 PAID = "pi:magpie"
@@ -32,6 +38,53 @@ FAMILIES = {"codex": "OpenAI", "agy": "Google", PAID: "DeepSeek"}
 
 class Hold(Exception):
     pass
+
+
+class LedgerLock:
+    """Non-blocking process lock with a Windows implementation that needs no dependency."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self.handle = None
+
+    def __enter__(self):
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.handle = self.path.open("a+", encoding="utf-8")
+        if os.name == "nt":
+            self.handle.seek(0)
+            if not self.handle.read(1):
+                self.handle.seek(0)
+                self.handle.write("0")
+                self.handle.flush()
+            self.handle.seek(0)
+            try:
+                msvcrt.locking(self.handle.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError:
+                self.handle.close()
+                self.handle = None
+                raise Hold("另一个任务正在使用该额度账本")
+        else:
+            try:
+                fcntl.flock(self.handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                self.handle.close()
+                self.handle = None
+                raise Hold("另一个任务正在使用该额度账本")
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        if self.handle is None:
+            return False
+        try:
+            if os.name == "nt":
+                self.handle.seek(0)
+                msvcrt.locking(self.handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(self.handle.fileno(), fcntl.LOCK_UN)
+        finally:
+            self.handle.close()
+            self.handle = None
+        return False
 
 
 def require(ok, message):
@@ -47,6 +100,16 @@ def save(path, obj):
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n")
     tmp.replace(path)
+
+
+def private_file(path):
+    path = Path(path)
+    if not path.is_file() or path.is_symlink():
+        return False
+    # Windows ACLs do not map reliably to POSIX mode bits. The installer keeps
+    # the state under the user's profile, so existence and symlink checks are
+    # the portable checks available here.
+    return os.name == "nt" or not path.stat().st_mode & 0o077
 
 
 def invoke(argv, cwd=None, data=None, timeout=90, env=None):
@@ -318,7 +381,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def paid_preflight():
     f = PI / "models.json"
     require(
-        f.is_file() and not f.is_symlink() and not f.stat().st_mode & 0o077,
+        private_file(f),
         "需要独立的 Pi 配置，执行 mb init-pi 并检查文件权限",
     )
     cfg = json.loads(f.read_text())
@@ -449,6 +512,19 @@ def ensure_same(state):
     return raw
 
 
+def run_test(command, cwd):
+    """Run an argv-style test command with a portable `env KEY=value` prefix."""
+    argv = list(command)
+    test_env = os.environ.copy()
+    if argv and argv[0] == "env":
+        argv.pop(0)
+        while argv and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", argv[0]):
+            key, value = argv.pop(0).split("=", 1)
+            test_env[key] = value
+    require(argv, "测试命令为空")
+    return subprocess.run(argv, cwd=cwd, env=test_env, timeout=CFG["timeout_seconds"])
+
+
 def verify(state, folder):
     require(state["status"] == "APPROVED" and state.get("test_passed") is True, "任务未批准")
     require(
@@ -484,7 +560,7 @@ def run_review(s, folder):
     ensure_same(s)
     s["status"] = "TEST_FAILED"
     save(path, s)
-    result = subprocess.run(s["test"], cwd=s["tree"], timeout=CFG["timeout_seconds"])
+    result = run_test(s["test"], s["tree"])
     require(result.returncode == 0, "测试失败，保留工作区")
     ensure_same(s)
     s.update(status="WAIT_REVIEW", test_passed=True)
@@ -646,11 +722,7 @@ def main():
     os.chdir(repo)
     STATE.mkdir(parents=True, exist_ok=True)
     # Serialize decisions for a single local ledger. Worktrees can still be queued independently.
-    with (STATE / "router.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise Hold("另一个任务正在使用该额度账本")
+    with LedgerLock(STATE / "router.lock"):
         if args.action in ("review", "verify"):
             require(re.fullmatch(r"mb-[0-9a-f]{12}", args.ticket), "工单格式错误")
             folder = STATE / "runs" / args.ticket

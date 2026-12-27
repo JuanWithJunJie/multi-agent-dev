@@ -2,9 +2,12 @@
 
 import datetime as dt
 import json
+import sys
+import tempfile
 import time
 import unittest
 from unittest.mock import patch
+from pathlib import Path
 
 from multi_agent_dev import dispatch as d
 
@@ -140,6 +143,26 @@ class Contracts(unittest.TestCase):
         with patch.dict(d.CFG, deepseek="group/auto"):
             with self.assertRaises(d.Hold):
                 d.pi_config("fake")
+
+    def test_env_prefix_is_portable(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = d.run_test(
+                [
+                    "env",
+                    "MADC_TEST_VALUE=portable",
+                    sys.executable,
+                    "-c",
+                    "import os, sys; sys.exit(os.environ.get('MADC_TEST_VALUE') != 'portable')",
+                ],
+                Path(folder),
+            )
+        self.assertEqual(result.returncode, 0)
+
+    def test_ledger_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "router.lock"
+            with d.LedgerLock(path):
+                self.assertTrue(path.is_file())
 
 
 if __name__ == "__main__":

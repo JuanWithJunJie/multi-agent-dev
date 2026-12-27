@@ -22,3 +22,28 @@ jobs:
         run: multi-agent --help
       - name: Smoke test offline routing preview
         run: ./bin/madc demo examples/sqlbot-task.md --gpt 80 --gemini 65
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check --no-deps -e .
+      - name: Compile Python modules
+        shell: pwsh
+        run: python -m py_compile src/multi_agent_dev/*.py
+      - name: Run unit tests
+        shell: pwsh
+        run: python -B -m unittest discover -s tests -v
+      - name: Check Windows installer dependencies
+        shell: pwsh
+        run: .\install.ps1 -CheckOnly
+      - name: Smoke test PowerShell launchers
+        shell: pwsh
+        run: |
+          .\bin\multi-agent.ps1 --help
+          .\bin\madc.ps1 demo examples\sqlbot-task.md --gpt 80 --gemini 65

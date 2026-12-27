@@ -16,11 +16,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 STATE = Path(
     os.environ.get("MADC_STATE", Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "multi-agent-dev")
 ).resolve()
-MADC = Path(os.environ.get("MADC_MB", PROJECT_ROOT / "bin" / "madc")).resolve()
+DEFAULT_MADC = PROJECT_ROOT / "bin" / ("madc.ps1" if os.name == "nt" else "madc")
+MADC = Path(os.environ.get("MADC_MB", DEFAULT_MADC)).resolve()
 
 
 def manager_command(*args: str) -> list[str]:
     if MADC.is_file():
+        if os.name == "nt" and MADC.suffix.casefold() == ".ps1":
+            return ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(MADC), *args]
         return [str(MADC), *args]
     return [sys.executable, "-m", "multi_agent_dev.dispatch", *args]
 

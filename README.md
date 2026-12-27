@@ -46,6 +46,43 @@ DeepSeek is never selected as the reviewer. The router refuses self-review and p
 
 The offline routing preview and the unit tests do not require provider logins.
 
+## Windows native install
+
+The repository includes native PowerShell launchers and a one-click installer. Windows support uses a file lock implemented with the standard library, so WSL is not required for this path.
+
+Open PowerShell in the cloned repository and run:
+
+~~~powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\install.ps1
+~~~
+
+The installer checks Git, Python 3.11+, and Node.js/npm, creates or reuses `.venv`, installs the package, installs Broco and Pi into the private state directory, and copies the Skill to `%USERPROFILE%\.codex\skills\multi-agent-dev`.
+
+The installer only warns when Codex or agy are missing. Install and log in to those CLIs before running a real task.
+
+Use the PowerShell launchers from the repository root.
+
+~~~powershell
+.\bin\multi-agent.ps1 --help
+.\bin\madc.ps1 demo examples\sqlbot-task.md --gpt 80 --gemini 65
+~~~
+
+Run only the dependency check when preparing a machine.
+
+~~~powershell
+.\install.ps1 -CheckOnly
+~~~
+
+To migrate from an exported state or another checkout, pass its directory. Policy files and non-secret metadata are copied by default. Pi and Broco directories are skipped unless the explicit secret migration switch is provided.
+
+~~~powershell
+.\install.ps1 -MigrateFrom C:\backup\multi-agent-dev
+.\install.ps1 -MigrateFrom C:\backup\multi-agent-dev -IncludeSecrets
+~~~
+
+The migration writes `migration.json` under the Windows state directory. Task worktrees are not copied because their paths and Git metadata are machine-specific.
+
 ## Install
 
 ~~~bash

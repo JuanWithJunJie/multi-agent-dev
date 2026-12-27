@@ -7,6 +7,32 @@ This page documents the two command layers.
 
 Run commands from the target Git repository unless a path is explicitly passed.
 
+## Windows installation
+
+From PowerShell in a cloned checkout:
+
+~~~powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\install.ps1
+~~~
+
+The installer performs dependency checks, creates `.venv`, installs the package, installs the Broco and Pi runtime tools under the private state directory, and copies the Skill into the Windows Codex skills directory.
+
+Use `-CheckOnly` to validate the machine without installing runtime tools.
+
+~~~powershell
+.\install.ps1 -CheckOnly
+~~~
+
+Use `-MigrateFrom` with a previously exported repository or state directory. The default migration copies policy and non-secret metadata. `-IncludeSecrets` also copies the `pi` and `broco` directories. Only use that switch for a private, trusted source.
+
+~~~powershell
+.\install.ps1 -MigrateFrom C:\backup\multi-agent-dev
+.\install.ps1 -MigrateFrom C:\backup\multi-agent-dev -IncludeSecrets
+~~~
+
+The native launchers are `bin\multi-agent.ps1` and `bin\madc.ps1`. They choose the repository virtual environment automatically and fall back to the Python launcher on `PATH`.
+
 ## `multi-agent`
 
 ~~~text

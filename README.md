@@ -1,59 +1,106 @@
-# multi-agent-dev
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/midnight.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/art/sunset.svg" />
+  <img src="docs/art/sunset.svg" width="100%" alt="multi-agent-dev — two pixel robots review a patch together" />
+</picture>
 
-`multi-agent-dev` is a quota-aware coding orchestrator for native Codex and Antigravity (`agy`). It can use a local Magpie gateway with DeepSeek as a writer fallback when the native subscriptions cannot reserve both roles.
+[简体中文](README.zh-CN.md) · **[Offline demo](#quick-start)** · [Run](#run-a-task) · [CLI](docs/cli.md)
 
-The pipeline keeps planning, implementation, testing, and review separate.
+**multi-agent-dev** gives a patch two sets of eyes. One model writes the change in a separate Git worktree. Tests run there, then a model from another provider reviews the diff. You decide whether to apply it.
 
-~~~text
-Codex read-only planner
-          |
-  quota-aware router
-      /       \
-Codex or agy   DeepSeek fallback writer
-writer in an isolated Git worktree
-          |
-tests in that worktree
-          |
-different-vendor blind reviewer
-          |
-approved.patch -> human confirmation -> apply
+## Quick start
+
+Try the router with sample quotas. You need Git and Python 3.11 or later. The demo runs offline after cloning. It skips logins, live quota checks and model calls, and creates no worktree.
+
+```bash
+git clone https://github.com/JuanWithJunJie/multi-agent-dev.git
+cd multi-agent-dev
+./bin/madc demo examples/sqlbot-task.md --gpt 80 --gemini 65
+```
+
+On Windows, use PowerShell for the last command.
+
+```powershell
+.\bin\madc.ps1 demo examples\sqlbot-task.md --gpt 80 --gemini 65
+```
+
+The numbers are **remaining quota percentages**. With the bundled policy and [sample task](examples/sqlbot-task.md), look for these fields in the JSON.
+
+| Codex / Gemini | Status | Who does the work |
+| --- | --- | --- |
+| 80 / 65 | `READY` | Codex writes, Antigravity (`agy`) reviews. |
+| 10 / 8 | `NEED_PAID_PERMISSION` | The router proposes DeepSeek as writer and reserves Codex for review. |
+| 5 / 4 | `WAIT` | Neither native account has enough quota to review. |
+
+Swap the percentages and rerun the demo to see the roles change. A preview never authorizes a paid run.
+
+## Run a task
+
+For real work you need Git 2.35+, Python 3.11+, Node.js and npm. Install and sign in to the native `codex` and `agy` CLIs. Check the model IDs in the [routing policy](src/multi_agent_dev/policy.json) against your Broco roster.
+
+### Install
+
+From the cloned directory on macOS or Linux, install the CLI and its runtime tools.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+./bin/madc setup
+```
+
+Setup installs Broco 1.4.1 and Pi 1.12.0 under `MADC_STATE`. The [Windows installer](#windows-native-install) handles these steps on Windows.
+
+### Your first patch
+
+Switch to the root of a **clean target repository**. Here is an example for a Python project with pytest installed. Replace the test command with the one your project uses.
+
+```bash
+multi-agent --no-deepseek --test "python -m pytest -q" "Fix the empty search results view and add a regression test"
+```
+
+The example stays on native subscriptions. Without `--no-deepseek`, the wrapper can use a configured paid writer when native quota is tight. See [DeepSeek fallback](#deepseek-fallback) before enabling it.
+
+1. **Plan.** Codex reads the project. The CLI prints the proposed plan, difficulty and test command.
+2. **Write and test.** Broco checks quota and starts the writer in a separate worktree. The test command runs against the change.
+3. **Review.** A different model family checks the patch independently. DeepSeek can only write. The dispatcher verifies the review, test evidence and patch.
+4. **Decide.** Inspect `approved.patch`. Press Enter to keep it unapplied or answer `y` to apply it to the main worktree. The CLI leaves committing and pushing to you.
+
+## Common commands
+
+| Goal | Option |
+| --- | --- |
+| Ask Codex for a plan without starting the writer | `--dry-run` still invokes planning. Use `madc demo` for offline routing. |
+| Set the task size | `--level simple`, `--level normal` or `--level hard` |
+| Choose the test suite | `--test "pytest -q tests/test_auth.py"` is split into arguments without shell evaluation. |
+| Keep the run on native accounts | `--no-deepseek` |
+| Apply a verified patch without the final prompt | `--yes` |
+
+<details>
+<summary>Inspect the dispatcher and resume a ticket</summary>
+
+The low-level dispatcher is useful for inspecting each phase. It is also the entry point used by the wrapper.
+
+~~~bash
+./bin/madc --help
+./bin/madc demo examples/sqlbot-task.md --gpt 80 --gemini 65
+./bin/madc plan /path/to/task.md --level normal
+./bin/madc run /path/to/task.md --level normal --test "pytest -q"
+./bin/madc review mb-xxxxxxxxxxxx
+./bin/madc verify mb-xxxxxxxxxxxx
 ~~~
 
-## What the MVP provides
+`plan`, `run`, `review`, and `verify` require the environment created by `./bin/madc setup`. `review` and `verify` resume a retained task by ticket. `batch` can dispatch two independent tasks in parallel and never uses DeepSeek.
 
-- One natural-language requirement through `multi-agent`.
-- A read-only Codex planning pass.
-- Automatic `simple`, `normal`, or `hard` classification.
-- Fresh Codex and Gemini quota checks through Broco.
-- A writer and reviewer from different model families.
-- Isolated Git worktrees for implementation and review.
-- Test command discovery or an explicit test command.
-- DeepSeek as an optional writer-only fallback through Magpie.
-- An `approved.patch` that is verified before it can be applied.
-- A confirmation prompt before the main worktree changes.
-
-DeepSeek is never selected as the reviewer. The router refuses self-review and paid-model review.
-
-## Requirements
-
-- macOS or Linux
-- Python 3.11 or newer
-- Git 2.35 or newer
-- Node.js and npm
-- Native `codex` and `agy` CLIs with their own logins
-- Broco 1.4.1 and Pi 1.12.0 for a real dispatch
-- Magpie only when DeepSeek fallback is enabled
-
-The offline routing preview and the unit tests do not require provider logins.
+</details>
 
 ## Windows native install
 
 The repository includes native PowerShell launchers and a one-click installer. Windows support uses a file lock implemented with the standard library, so WSL is not required for this path.
 
-Open PowerShell in the cloned repository and run:
+Run the installer in PowerShell from the cloned directory.
 
 ~~~powershell
-Set-ExecutionPolicy -Scope Process Bypass
 .\install.ps1
 ~~~
 
@@ -70,7 +117,7 @@ Use the PowerShell launchers from the repository root.
 .\bin\madc.ps1 demo examples\sqlbot-task.md --gpt 80 --gemini 65
 ~~~
 
-Run only the dependency check when preparing a machine.
+To check dependencies without installing, run the following command.
 
 ~~~powershell
 .\install.ps1 -CheckOnly
@@ -84,87 +131,6 @@ To migrate from an exported state or another checkout, pass its directory. Polic
 ~~~
 
 The migration writes `migration.json` under the Windows state directory. Task worktrees are not copied because their paths and Git metadata are machine-specific.
-
-## Install
-
-~~~bash
-git clone https://github.com/JuanWithJunJie/multi-agent-dev.git
-cd multi-agent-dev
-python3 -m venv .venv
-.venv/bin/python -m pip install -e .
-~~~
-
-Install Broco and Pi only when you are ready to dispatch real work.
-
-~~~bash
-./bin/madc setup
-~~~
-
-The setup command stores runtime tools and private state below `MADC_STATE`. It does not write credentials to this repository.
-
-## Quick start
-
-Run a local routing preview without contacting a model.
-
-~~~bash
-./bin/madc demo examples/sqlbot-task.md --gpt 80 --gemini 65
-~~~
-
-Run the full pipeline from the root of a clean target repository.
-
-~~~bash
-cd /path/to/your/project
-/path/to/multi-agent-dev/bin/multi-agent "修复登录失败次数限制，并通过相关测试"
-~~~
-
-The command prints the detected test command, difficulty, plan, selected writer and reviewer, test result, review result, and patch path. It asks before applying an approved patch.
-
-For a complete command reference, see [docs/cli.md](docs/cli.md). The architecture and trust boundaries are described in [docs/architecture.md](docs/architecture.md).
-
-## Common commands
-
-Preview a plan and create a task file without dispatching a writer.
-
-~~~bash
-multi-agent --dry-run "重构权限校验"
-~~~
-
-Override difficulty when the text classifier is not enough.
-
-~~~bash
-multi-agent --level hard "迁移鉴权中间件"
-~~~
-
-Use an explicit test command. The value is split into arguments and is never evaluated by a shell.
-
-~~~bash
-multi-agent --test "pytest -q tests/test_auth.py" "修复登录错误"
-~~~
-
-Keep a run on native subscriptions and do not permit DeepSeek.
-
-~~~bash
-multi-agent --no-deepseek "修复一个简单 bug"
-~~~
-
-Apply an approved patch without the final prompt.
-
-~~~bash
-multi-agent --yes "增加一个 API 参数"
-~~~
-
-The low-level dispatcher is useful for inspecting each phase. It is also the entry point used by the wrapper.
-
-~~~bash
-./bin/madc --help
-./bin/madc demo examples/sqlbot-task.md --gpt 80 --gemini 65
-./bin/madc plan /path/to/task.md --level normal
-./bin/madc run /path/to/task.md --level normal --test "pytest -q"
-./bin/madc review mb-xxxxxxxxxxxx
-./bin/madc verify mb-xxxxxxxxxxxx
-~~~
-
-`plan`, `run`, `review`, and `verify` require the environment created by `./bin/madc setup`. `review` and `verify` resume a retained task by ticket. `batch` can dispatch two independent tasks in parallel and never uses DeepSeek.
 
 ## Configuration
 
@@ -189,7 +155,7 @@ Keep `.env.madc` private. The template contains no provider key. Do not set API 
 
 ## DeepSeek fallback
 
-The default `multi-agent` command allows the router to request DeepSeek when native quotas cannot reserve a writer and an independent reviewer. Use `--no-deepseek` to disable that path for a run.
+The default `multi-agent` command allows the router to request DeepSeek when native quotas cannot reserve a writer and an independent reviewer. Use `--no-deepseek` to disable that path for a run. The lower-level `madc run` requires an explicit `--allow-deepseek` for paid fallback.
 
 Configure Magpie and the single-model Pi profile first.
 
@@ -222,7 +188,7 @@ $multi-agent-dev 实现一个小功能并交叉 review
 
 The command runs agents and test commands with the current user's permissions. Use it with trusted repositories. Runtime state includes Broco records, retained worktrees, Pi configuration, and an optional local gateway key. Keep it outside Git and private.
 
-The approval flow is a patch gate. It does not sandbox agent processes or replace protected CI checks. A shared branch should still rerun tests and review policy before merge.
+Worktrees isolate edits. Recheck tests and review policy in CI before merging.
 
 ## Development
 
@@ -237,5 +203,8 @@ python3 -m venv .venv
 ./bin/madc demo examples/sqlbot-task.md --gpt 80 --gemini 65
 ~~~
 
-Contribution guidance is in [CONTRIBUTING.md](CONTRIBUTING.md). The project is licensed under MIT.
+Contribution guidance is in [CONTRIBUTING.md](CONTRIBUTING.md). The project uses the [MIT license](LICENSE).
 
+---
+
+[Jero](https://github.com/JuanWithJunJie) · [Architecture](docs/architecture.md) · To see when a coding agent needs you on macOS, try [NotchPulse](https://github.com/JuanWithJunJie/NotchPulse).
